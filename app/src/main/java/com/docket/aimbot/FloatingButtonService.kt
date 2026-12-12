@@ -40,39 +40,29 @@ class FloatingButtonService : Service() {
             .setSmallIcon(android.R.drawable.ic_menu_view)
             .build()
         
-        // Wajib buat Android 14
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(2, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } else {
             startForeground(2, notification)
         }
 
+        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         createFloatingButton()
     }
 
     private fun createFloatingButton() {
-        // 🚨 KUNCI UTAMA BIAR GAK ABU-ABU: Pakai WindowContext buat Android 11+
-        val windowContext: Context = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null)
-        } else {
-            this
-        }
-
-        windowManager = windowContext.getSystemService(WINDOW_SERVICE) as WindowManager
-
-        // Buat TextView pakai windowContext, BUKAN 'this'
-        floatingView = TextView(windowContext).apply {
+        floatingView = TextView(this).apply {
             text = "AIM: ON"
             setTextColor(Color.WHITE)
             textSize = 14f
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.parseColor("#8000FF00")) // Hijau Transparan
-            setPadding(16, 16, 16, 16) // Biar gak mepet
+            setBackgroundColor(Color.parseColor("#8000FF00")) 
+            setPadding(30, 30, 30, 30)
         }
 
         params = WindowManager.LayoutParams(
-            150, // Lebarin dikit biar tulisan muat
-            150,
+            120, 
+            120,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT
@@ -84,9 +74,9 @@ class FloatingButtonService : Service() {
 
         try {
             windowManager.addView(floatingView, params)
-            Toast.makeText(this, "Kotak AIM berhasil muncul!", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "KOTAK BERHASIL MUNCUL", Toast.LENGTH_LONG).show()
         } catch (e: Exception) {
-            Toast.makeText(this, "Gagal nampilin kotak: ${e.message}", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "GAGAL MUNCUL: ${e.message}", Toast.LENGTH_LONG).show()
         }
 
         floatingView.setOnTouchListener(object : View.OnTouchListener {
