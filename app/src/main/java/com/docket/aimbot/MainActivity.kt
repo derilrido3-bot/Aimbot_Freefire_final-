@@ -32,8 +32,7 @@ class MainActivity : AppCompatActivity() {
     private val shizukuListener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
         if (requestCode == ShizukuManager.REQUEST_CODE_SHIZUKU) {
             if (grantResult == PackageManager.PERMISSION_GRANTED) {
-                Toast.makeText(this, "Shizuku Terhubung! Memaksa izin Overlay...", Toast.LENGTH_SHORT).show()
-                ShizukuManager.forceOverlayPermission(this)
+                Toast.makeText(this, "Shizuku Terhubung!", Toast.LENGTH_SHORT).show()
             } else {
                 Toast.makeText(this, "Izin Shizuku Ditolak!", Toast.LENGTH_SHORT).show()
             }
@@ -102,8 +101,6 @@ class MainActivity : AppCompatActivity() {
 
         if (ShizukuManager.isShizukuAvailable() && !ShizukuManager.hasPermission()) {
             ShizukuManager.requestPermission(shizukuListener)
-        } else if (ShizukuManager.hasPermission()) {
-            ShizukuManager.forceOverlayPermission(this)
         }
     }
 
