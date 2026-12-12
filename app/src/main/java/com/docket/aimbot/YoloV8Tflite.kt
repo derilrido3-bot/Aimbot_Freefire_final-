@@ -84,15 +84,19 @@ class YoloV8Tflite(assets: AssetManager, modelPath: String) {
             try { currentInterpreter.run(inputBuffer, outputBuffer) } catch (e: Exception) { return null }
             
             val outputTensor = currentInterpreter.getOutputTensor(0)
-            val scale = outputTensor.params().scale
-            val zeroPoint = outputTensor.params().zeroPoint
+            // FIX: quantizationParams()
+            val scale = outputTensor.quantizationParams().scale
+            val zeroPoint = outputTensor.quantizationParams().zeroPoint
 
             for (i in 0 until outputShape[2]) {
-                val conf = (outputBuffer[0][4][i].toInt() - zeroPoint) * scale
+                // FIX: Casting ke Float biar ga Overload Ambiguity
+                val conf = (outputBuffer[0][4][i].toFloat() - zeroPoint.toFloat()) * scale
                 if (conf > 0.55f && conf > bestConf) {
                     bestConf = conf
-                    bestX = ((outputBuffer[0][0][i].toInt() - zeroPoint) * scale) * (screenWidth.toFloat() / inputSize)
-                    bestY = ((outputBuffer[0][1][i].toInt() - zeroPoint) * scale) * (screenHeight.toFloat() / inputSize)
+                    val xRaw = (outputBuffer[0][0][i].toFloat() - zeroPoint.toFloat()) * scale
+                    val yRaw = (outputBuffer[0][1][i].toFloat() - zeroPoint.toFloat()) * scale
+                    bestX = xRaw * (screenWidth.toFloat() / inputSize)
+                    bestY = yRaw * (screenHeight.toFloat() / inputSize)
                 }
             }
         }
