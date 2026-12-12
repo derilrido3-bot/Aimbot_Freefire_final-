@@ -3,7 +3,6 @@ package com.docket.aimbot
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
-import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import kotlin.math.pow
 import kotlin.math.sqrt
@@ -17,7 +16,7 @@ class AimbotAccessibilityService : AccessibilityService() {
     }
     
     private val TRACKING_THRESHOLD = 10f 
-    private val MIN_DISPATCH_INTERVAL_MS = 16L // 16ms = ~60 FPS
+    private val MIN_DISPATCH_INTERVAL_MS = 16L 
     
     private var lastActionTime = 0L
     private var lastTargetX = 0f
@@ -48,7 +47,6 @@ class AimbotAccessibilityService : AccessibilityService() {
         val centerY = metrics.heightPixels / 2f
 
         val distance = sqrt((targetX - centerX).pow(2) + (targetY - centerY).pow(2))
-
         if (distance < 25f) {
             hasTarget = false
             return
@@ -71,7 +69,6 @@ class AimbotAccessibilityService : AccessibilityService() {
             quadTo(midX, midY, endX, endY) 
         }
 
-        // 30ms - 50ms (Flick Manusiawi)
         val totalDuration = (distance / 25f).toLong().coerceIn(30L, 50L)
 
         val gesture = GestureDescription.Builder()
