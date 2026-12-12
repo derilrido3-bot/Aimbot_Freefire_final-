@@ -89,10 +89,12 @@ class ScreenCaptureService : Service() {
                 val rowStride = planes[0].rowStride
                 val rowPadding = rowStride - pixelStride * width
                 
+                // PENGAMAN BIAR GA CRASH KARENA MEMORI PENUH
                 val bmpWidth = width + rowPadding / pixelStride
                 val bitmap = Bitmap.createBitmap(bmpWidth, height, Bitmap.Config.ARGB_8888)
                 bitmap.copyPixelsFromBuffer(buffer)
 
+                // Crop ke ukuran layar asli
                 val croppedBitmap = Bitmap.createBitmap(bitmap, 0, 0, width, height)
 
                 executor.execute {
