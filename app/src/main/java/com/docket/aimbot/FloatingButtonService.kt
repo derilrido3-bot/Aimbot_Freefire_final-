@@ -47,40 +47,45 @@ class FloatingButtonService : Service() {
             startForeground(2, notification)
         }
 
-        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         createFloatingButton()
-        
-        // TOAST 1: Nandain Service Jalan
-        Toast.makeText(this, "Overlay Service Started!", Toast.LENGTH_SHORT).show()
     }
 
     private fun createFloatingButton() {
-        floatingView = TextView(this).apply {
+        // 🚨 KUNCI UTAMA BIAR GAK ABU-ABU: Pakai WindowContext buat Android 11+
+        val windowContext: Context = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null)
+        } else {
+            this
+        }
+
+        windowManager = windowContext.getSystemService(WINDOW_SERVICE) as WindowManager
+
+        // Buat TextView pakai windowContext, BUKAN 'this'
+        floatingView = TextView(windowContext).apply {
             text = "AIM: ON"
             setTextColor(Color.WHITE)
-            textSize = 12f
+            textSize = 14f
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.parseColor("#8000FF00")) // Hijau
+            setBackgroundColor(Color.parseColor("#8000FF00")) // Hijau Transparan
+            setPadding(16, 16, 16, 16) // Biar gak mepet
         }
 
         params = WindowManager.LayoutParams(
-            120, 
-            120,
+            150, // Lebarin dikit biar tulisan muat
+            150,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
             x = 0 
-            y = 100 // Jarak dari atas layar
+            y = 100 
         }
 
         try {
             windowManager.addView(floatingView, params)
-            // TOAST 2: Nandain Kotak Berhasil Muncul
             Toast.makeText(this, "Kotak AIM berhasil muncul!", Toast.LENGTH_SHORT).show()
         } catch (e: Exception) {
-            // TOAST 3: Nandain Kalau Gagal
             Toast.makeText(this, "Gagal nampilin kotak: ${e.message}", Toast.LENGTH_LONG).show()
         }
 
