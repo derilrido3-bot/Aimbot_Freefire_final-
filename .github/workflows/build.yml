@@ -23,7 +23,13 @@ jobs:
       with:
         gradle-version: 8.2
 
-    # Setup Android SDK SENGAJA DIHAPUS karena udah bawaan GitHub
+    # INI OBAT DARI BUG 'tools'
+    - name: Accept Android SDK Licenses
+      run: yes | /usr/local/lib/android/sdk/cmdline-tools/16.0/bin/sdkmanager --licenses || true
+
+    - name: Install Android SDK Components
+      run: /usr/local/lib/android/sdk/cmdline-tools/16.0/bin/sdkmanager "platforms;android-34" "build-tools;34.0.0" || true
+
     - name: Build Debug APK
       run: gradle assembleDebug --stacktrace
 
