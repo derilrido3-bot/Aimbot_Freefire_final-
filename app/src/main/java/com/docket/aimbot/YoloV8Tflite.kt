@@ -2,6 +2,7 @@ package com.docket.aimbot
 
 import android.content.res.AssetManager
 import android.graphics.Bitmap
+import android.util.Log
 import org.tensorflow.lite.Interpreter
 import org.tensorflow.lite.gpu.GpuDelegate
 import java.io.FileInputStream
@@ -11,16 +12,24 @@ import java.nio.MappedByteBuffer
 import java.nio.channels.FileChannel
 
 class YoloV8Tflite(assets: AssetManager, modelPath: String) {
-    private val interpreter: Interpreter
+    private var interpreter: Interpreter? = null
     private val inputSize = 640
-    private val numBoxes = 8400
-
+    
     init {
-        val options = Interpreter.Options().apply {
-            addDelegate(GpuDelegate())
-            setNumThreads(4)
+        try {
+            val options = Interpreter.Options()
+            // Coba pake GPU dulu
+            try {
+                val gpuDelegate = GpuDelegate()
+                options.addDelegate(gpuDelegate)
+            } catch (e: Exception) {
+                Log.e("Aimbot", "GPU Gagal, pindah ke CPU: ${e.message}")
+                options.setNumThreads(4) // Fallback ke CPU kalau Helio G99 nolak
+            }
+            interpreter = Interpreter(loadModel(assets, modelPath), options)
+        } catch (e: Exception) {
+            Log.e("Aimbot", "Gagal Load Model: ${e.message}")
         }
-        interpreter = Interpreter(loadModel(assets, modelPath), options)
     }
 
     private fun loadModel(assets: AssetManager, path: String): MappedByteBuffer {
@@ -31,6 +40,8 @@ class YoloV8Tflite(assets: AssetManager, modelPath: String) {
     }
 
     fun detect(bitmap: Bitmap, screenWidth: Int, screenHeight: Int): Pair<Float, Float>? {
+        val currentInterpreter = interpreter ?: return null
+        
         val resized = Bitmap.createScaledBitmap(bitmap, inputSize, inputSize, true)
         val inputBuffer = ByteBuffer.allocateDirect(1 * inputSize * inputSize * 3 * 4).apply {
             order(ByteOrder.nativeOrder())
@@ -44,15 +55,24 @@ class YoloV8Tflite(assets: AssetManager, modelPath: String) {
             inputBuffer.putFloat(((p and 0xFF) / 255.0f))
         }
 
-        val outputBuffer = Array(1) { Array(5) { FloatArray(numBoxes) } }
-        interpreter.run(inputBuffer, outputBuffer)
+        // Deteksi bentuk output secara dinamis biar ga crash
+        val outputShape = currentInterpreter.getOutputTensor(0).shape() 
+        // Bentuk biasanya [1, 5, 8400] atau [1, 84, 8400]
+        
+        val outputBuffer = Array(outputShape[0]) { Array(outputShape[1]) { FloatArray(outputShape[2]) } }
+        
+        try {
+            currentInterpreter.run(inputBuffer, outputBuffer)
+        } catch (e: Exception) {
+            return null
+        }
 
         var bestConf = 0f
         var bestX = 0f
         var bestY = 0f
 
-        for (i in 0 until numBoxes) {
-            val conf = outputBuffer[0][4][i]
+        for (i in 0 until outputShape[2]) {
+            val conf = outputBuffer[0][4][i] // Confidence score
             if (conf > 0.55f && conf > bestConf) {
                 bestConf = conf
                 val xCenter = outputBuffer[0][0][i]
