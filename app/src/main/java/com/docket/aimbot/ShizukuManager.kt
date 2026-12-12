@@ -1,8 +1,6 @@
 package com.docket.aimbot
 
-import android.content.Context
 import android.content.pm.PackageManager
-import android.util.Log
 import rikka.shizuku.Shizuku
 
 object ShizukuManager {
@@ -29,21 +27,5 @@ object ShizukuManager {
             Shizuku.addRequestPermissionResultListener(listener)
             Shizuku.requestPermission(REQUEST_CODE_SHIZUKU)
         }
-    }
-
-    fun forceOverlayPermission(context: Context) {
-        if (!hasPermission()) return
-
-        Thread {
-            try {
-                val process = Shizuku.newProcess(
-                    arrayOf("pm", "grant", context.packageName, "android.permission.SYSTEM_ALERT_WINDOW"),
-                    null, null
-                )
-                process.waitFor()
-            } catch (e: Exception) {
-                Log.e("Aimbot", "Gagal paksa izin Overlay: ${e.message}")
-            }
-        }.start()
     }
 }
