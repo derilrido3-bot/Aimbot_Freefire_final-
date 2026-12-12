@@ -23,10 +23,7 @@ jobs:
       with:
         gradle-version: 8.2
 
-    - name: Setup Android SDK
-      uses: android-actions/setup-android@v3
-
-    # LANGSUNG PANGGIL GRADLE, NGGAK PAKE gradlew LAGI
+    # Setup Android SDK SENGAJA DIHAPUS karena udah bawaan GitHub
     - name: Build Debug APK
       run: gradle assembleDebug --stacktrace
 
