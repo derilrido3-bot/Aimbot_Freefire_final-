@@ -15,6 +15,11 @@ android {
         versionName "1.0"
     }
 
+    // INI DIA YANG BIKIN MODEL 104MB GAK BIKIN BUILD CRASH
+    androidResources {
+        noCompress 'tflite'
+    }
+
     buildTypes {
         release {
             minifyEnabled false
