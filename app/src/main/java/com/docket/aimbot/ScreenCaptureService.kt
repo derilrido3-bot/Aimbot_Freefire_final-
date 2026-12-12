@@ -11,10 +11,13 @@ import android.media.ImageReader
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 class ScreenCaptureService : Service() {
     private var mediaProjection: MediaProjection? = null
@@ -22,6 +25,9 @@ class ScreenCaptureService : Service() {
     private var imageReader: ImageReader? = null
     private var yolo: YoloV8Tflite? = null
     private val executor = Executors.newSingleThreadExecutor()
+    
+    // Anti OOM: Kalo AI masih mikir, frame baru dibuang
+    private val isProcessing = AtomicBoolean(false)
 
     override fun onCreate() {
         super.onCreate()
@@ -41,7 +47,6 @@ class ScreenCaptureService : Service() {
                 @Suppress("DEPRECATION")
                 intent.getParcelableExtra("DATA")
             }
-            
             if (data != null) {
                 startForegroundService()
                 startCapture(resultCode, data)
@@ -53,10 +58,9 @@ class ScreenCaptureService : Service() {
     private fun startForegroundService() {
         val channel = NotificationChannel("aimbot_ch", "Aimbot", NotificationManager.IMPORTANCE_LOW)
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
-        
         val notification = NotificationCompat.Builder(this, "aimbot_ch")
-            .setContentTitle("Aimbot Running")
-            .setContentText("Scanning screen...")
+            .setContentTitle("Aimbot Engine")
+            .setContentText("AI sedang membaca layar...")
             .setSmallIcon(android.R.drawable.ic_menu_camera)
             .build()
         startForeground(1, notification)
@@ -65,6 +69,12 @@ class ScreenCaptureService : Service() {
     private fun startCapture(resultCode: Int, data: Intent) {
         val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         mediaProjection = mpm.getMediaProjection(resultCode, data)
+        
+        mediaProjection?.registerCallback(object : MediaProjection.Callback() {
+            override fun onStop() {
+                Log.e("Aimbot", "MediaProjection dihentikan sistem")
+            }
+        }, Handler(Looper.getMainLooper()))
         
         val metrics = resources.displayMetrics
         val width = metrics.widthPixels
@@ -77,11 +87,17 @@ class ScreenCaptureService : Service() {
             "AimbotCapture",
             width, height, density,
             DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-            imageReader?.surface, null, null // <--- INI YANG GW BENERIN (executor jadi null)
+            imageReader?.surface, null, null
         )
 
         imageReader?.setOnImageAvailableListener({ reader ->
             val image = reader.acquireLatestImage() ?: return@setOnImageAvailableListener
+            
+            if (!isProcessing.compareAndSet(false, true)) {
+                image.close()
+                return@setOnImageAvailableListener
+            }
+
             try {
                 val planes = image.planes
                 val buffer = planes[0].buffer
@@ -92,17 +108,21 @@ class ScreenCaptureService : Service() {
                 val bmpWidth = width + rowPadding / pixelStride
                 val bitmap = Bitmap.createBitmap(bmpWidth, height, Bitmap.Config.ARGB_8888)
                 bitmap.copyPixelsFromBuffer(buffer)
-
                 val croppedBitmap = Bitmap.createBitmap(bitmap, 0, 0, width, height)
 
                 executor.execute {
-                    val target = yolo?.detect(croppedBitmap, width, height)
-                    if (target != null) {
-                        AimbotAccessibilityService.instance?.dragToHead(target.first, target.second)
+                    try {
+                        val target = yolo?.detect(croppedBitmap, width, height)
+                        if (target != null) {
+                            AimbotAccessibilityService.instance?.dragToHead(target.first, target.second)
+                        }
+                    } finally {
+                        isProcessing.set(false)
                     }
                 }
             } catch (e: Exception) {
                 Log.e("Aimbot", "Capture Error: ${e.message}")
+                isProcessing.set(false)
             } finally {
                 image.close()
             }
