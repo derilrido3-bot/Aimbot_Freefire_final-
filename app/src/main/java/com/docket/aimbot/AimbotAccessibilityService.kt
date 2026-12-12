@@ -17,7 +17,7 @@ class AimbotAccessibilityService : AccessibilityService() {
     }
     
     private val TRACKING_THRESHOLD = 10f 
-    private val MIN_DISPATCH_INTERVAL_MS = 16L
+    private val MIN_DISPATCH_INTERVAL_MS = 16L // 16ms = ~60 FPS
     
     private var lastActionTime = 0L
     private var lastTargetX = 0f
@@ -71,6 +71,7 @@ class AimbotAccessibilityService : AccessibilityService() {
             quadTo(midX, midY, endX, endY) 
         }
 
+        // 30ms - 50ms (Flick Manusiawi)
         val totalDuration = (distance / 25f).toLong().coerceIn(30L, 50L)
 
         val gesture = GestureDescription.Builder()
