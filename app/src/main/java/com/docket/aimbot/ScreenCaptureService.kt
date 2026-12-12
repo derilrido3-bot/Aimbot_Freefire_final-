@@ -25,8 +25,6 @@ class ScreenCaptureService : Service() {
     private var imageReader: ImageReader? = null
     private var yolo: YoloV8Tflite? = null
     private val executor = Executors.newSingleThreadExecutor()
-    
-    // Anti OOM: Kalo AI masih mikir, frame baru dibuang
     private val isProcessing = AtomicBoolean(false)
 
     override fun onCreate() {
@@ -71,9 +69,7 @@ class ScreenCaptureService : Service() {
         mediaProjection = mpm.getMediaProjection(resultCode, data)
         
         mediaProjection?.registerCallback(object : MediaProjection.Callback() {
-            override fun onStop() {
-                Log.e("Aimbot", "MediaProjection dihentikan sistem")
-            }
+            override fun onStop() {}
         }, Handler(Looper.getMainLooper()))
         
         val metrics = resources.displayMetrics
@@ -92,12 +88,10 @@ class ScreenCaptureService : Service() {
 
         imageReader?.setOnImageAvailableListener({ reader ->
             val image = reader.acquireLatestImage() ?: return@setOnImageAvailableListener
-            
             if (!isProcessing.compareAndSet(false, true)) {
                 image.close()
                 return@setOnImageAvailableListener
             }
-
             try {
                 val planes = image.planes
                 val buffer = planes[0].buffer
