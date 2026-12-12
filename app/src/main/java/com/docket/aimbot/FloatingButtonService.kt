@@ -12,11 +12,13 @@ import android.os.Build
 import android.os.IBinder
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.os.VibratorManager
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.TextView
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 
 class FloatingButtonService : Service() {
@@ -38,6 +40,7 @@ class FloatingButtonService : Service() {
             .setSmallIcon(android.R.drawable.ic_menu_view)
             .build()
         
+        // Wajib buat Android 14
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(2, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } else {
@@ -46,16 +49,18 @@ class FloatingButtonService : Service() {
 
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         createFloatingButton()
+        
+        // TOAST 1: Nandain Service Jalan
+        Toast.makeText(this, "Overlay Service Started!", Toast.LENGTH_SHORT).show()
     }
 
     private fun createFloatingButton() {
         floatingView = TextView(this).apply {
-            // TEKS & WARNA JELAS
             text = "AIM: ON"
             setTextColor(Color.WHITE)
             textSize = 12f
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.parseColor("#8000FF00")) // Hijau transparan
+            setBackgroundColor(Color.parseColor("#8000FF00")) // Hijau
         }
 
         params = WindowManager.LayoutParams(
@@ -67,7 +72,16 @@ class FloatingButtonService : Service() {
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
             x = 0 
-            y = 50 
+            y = 100 // Jarak dari atas layar
+        }
+
+        try {
+            windowManager.addView(floatingView, params)
+            // TOAST 2: Nandain Kotak Berhasil Muncul
+            Toast.makeText(this, "Kotak AIM berhasil muncul!", Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            // TOAST 3: Nandain Kalau Gagal
+            Toast.makeText(this, "Gagal nampilin kotak: ${e.message}", Toast.LENGTH_LONG).show()
         }
 
         floatingView.setOnTouchListener(object : View.OnTouchListener {
@@ -109,27 +123,32 @@ class FloatingButtonService : Service() {
                 return false
             }
         })
-
-        windowManager.addView(floatingView, params)
     }
     
     private fun updateUI() {
         if (!AimbotAccessibilityService.isTemporaryOff) {
             floatingView.text = "AIM: ON"
-            floatingView.setBackgroundColor(Color.parseColor("#8000FF00")) // Hijau
+            floatingView.setBackgroundColor(Color.parseColor("#8000FF00"))
         } else {
             floatingView.text = "AIM: OFF"
-            floatingView.setBackgroundColor(Color.parseColor("#80FF0000")) // Merah
+            floatingView.setBackgroundColor(Color.parseColor("#80FF0000"))
         }
     }
 
     private fun beriGetaran() {
-        val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+        val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val vibratorManager = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
+            vibratorManager.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+        }
+
         if (vibrator.hasVibrator()) {
             if (!AimbotAccessibilityService.isTemporaryOff) {
-                vibrator.vibrate(VibrationEffect.createOneShot(50, VibrationEffect.DEFAULT_AMPLITUDE))
+                vibrator.vibrate(VibrationEffect.createOneShot(100, VibrationEffect.DEFAULT_AMPLITUDE))
             } else {
-                vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 50, 100, 50), -1))
+                vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 100, 100, 100), -1))
             }
         }
     }
