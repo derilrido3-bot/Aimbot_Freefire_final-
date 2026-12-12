@@ -20,19 +20,35 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import rikka.shizuku.Shizuku // TAMBAHAN SHIZUKU
 
 class MainActivity : AppCompatActivity() {
     private val REQUEST_CODE_CAPTURE = 100
     private val REQUEST_CODE_OVERLAY = 101
     private val REQUEST_CODE_NOTIF = 102
+    private val REQUEST_CODE_SHIZUKU = 103 // TAMBAHAN SHIZUKU
     
     private lateinit var statusText: TextView
     private lateinit var masterBtn: Button
     private var isAimbotRunning = false
 
+    // TAMBAHAN SHIZUKU: Listener buat nangkep hasil izin
+    private val shizukuPermissionListener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
+        if (requestCode == REQUEST_CODE_SHIZUKU) {
+            if (grantResult == PackageManager.PERMISSION_GRANTED) {
+                Toast.makeText(this, "Shizuku Terhubung! Akses Shell Aktif.", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(this, "Izin Shizuku Ditolak! Beberapa fitur mungkin gak jalan.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         
+        // TAMBAHAN SHIZUKU: Daftarin listener pas activity dibuat
+        Shizuku.addRequestPermissionResultListener(shizukuPermissionListener)
+
         // Minta izin notifikasi Android 13+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -64,6 +80,25 @@ class MainActivity : AppCompatActivity() {
         layout.addView(statusText)
         layout.addView(masterBtn)
         setContentView(layout)
+
+        updateUI()
+        
+        // TAMBAHAN SHIZUKU: Langsung cek izin pas aplikasi dibuka
+        cekIzinShizuku()
+    }
+
+    // TAMBAHAN SHIZUKU: Fungsi buat minta izin
+    private fun cekIzinShizuku() {
+        if (Shizuku.isPreV11()) {
+            Toast.makeText(this, "HP terlalu jadul buat Shizuku", Toast.LENGTH_SHORT).show()
+        } else {
+            if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
+                // Minta izin ke aplikasi Shizuku
+                Shizuku.requestPermission(REQUEST_CODE_SHIZUKU)
+            } else {
+                Toast.makeText(this, "Shizuku sudah aktif!", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     private fun updateUI() {
@@ -135,5 +170,11 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, "Gagal Start: ${e.message}", Toast.LENGTH_LONG).show()
             }
         }
+    }
+
+    // TAMBAHAN SHIZUKU: Wajib dihapus pas activity mati biar gak memory leak
+    override fun onDestroy() {
+        super.onDestroy()
+        Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener)
     }
 }
