@@ -27,15 +27,17 @@ class ScreenCaptureService : Service() {
     private val executor = Executors.newSingleThreadExecutor()
     private val isProcessing = AtomicBoolean(false)
 
-    // VARIABEL REUSABLE: Biar gak alokasi memori tiap frame
     private var reusableBitmap: Bitmap? = null
     private var reusableCroppedBitmap: Bitmap? = null
     private var reusablePixels: IntArray? = null
 
+    private val tracker = TargetTracker()
+
     override fun onCreate() {
         super.onCreate()
         try {
-            yolo = YoloV8Tflite(assets, "v8m-head.tflite")
+            // NAMA FILE MODEL UDAH DIGANTI KE NANO
+            yolo = YoloV8Tflite(assets, "yolov8n.tflite")
         } catch (e: Exception) {
             Log.e("Aimbot", "Model Gagal Load: ${e.message}")
         }
@@ -63,7 +65,7 @@ class ScreenCaptureService : Service() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         val notification = NotificationCompat.Builder(this, "aimbot_ch")
             .setContentTitle("Aimbot Engine")
-            .setContentText("AI sedang membaca layar...")
+            .setContentText("AI + Prediction aktif...")
             .setSmallIcon(android.R.drawable.ic_menu_camera)
             .build()
         startForeground(1, notification)
@@ -106,7 +108,6 @@ class ScreenCaptureService : Service() {
                 
                 val bmpWidth = width + rowPadding / pixelStride
                 
-                // Reuse bitmap biar hemat RAM
                 if (reusableBitmap == null) {
                     reusableBitmap = Bitmap.createBitmap(bmpWidth, height, Bitmap.Config.ARGB_8888)
                 }
@@ -117,7 +118,6 @@ class ScreenCaptureService : Service() {
                     reusablePixels = IntArray(width * height)
                 }
                 
-                // Ambil pixel dari bitmap asli, buang padding-nya
                 reusableBitmap!!.getPixels(reusablePixels!!, 0, bmpWidth, 0, 0, width, height)
                 reusableCroppedBitmap!!.setPixels(reusablePixels!!, 0, width, 0, 0, width, height)
 
@@ -125,7 +125,10 @@ class ScreenCaptureService : Service() {
                     try {
                         val target = yolo?.detect(reusableCroppedBitmap!!, width, height)
                         if (target != null) {
-                            AimbotAccessibilityService.instance?.dragToHead(target.first, target.second)
+                            val (predX, predY) = tracker.predict(target.first, target.second)
+                            AimbotAccessibilityService.instance?.dragToHead(predX, predY)
+                        } else {
+                            tracker.reset()
                         }
                     } finally {
                         isProcessing.set(false)
@@ -151,4 +154,55 @@ class ScreenCaptureService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+}
+
+class TargetTracker {
+    private var lastX = 0f
+    private var lastY = 0f
+    private var lastTime = 0L
+    
+    private var velocityX = 0f
+    private var velocityY = 0f
+    private var isTracking = false
+    
+    // Prediksi 25ms
+    private val leadTimeMs = 25f 
+    
+    private val smoothingFactor = 0.6f 
+
+    fun predict(currentX: Float, currentY: Float): Pair<Float, Float> {
+        val currentTime = System.currentTimeMillis()
+        
+        if (!isTracking) {
+            isTracking = true
+            lastX = currentX
+            lastY = currentY
+            lastTime = currentTime
+            return Pair(currentX, currentY)
+        }
+
+        val dt = (currentTime - lastTime).toFloat()
+        if (dt > 0 && dt < 300) { 
+            val rawVx = (currentX - lastX) / dt
+            val rawVy = (currentY - lastY) / dt
+
+            velocityX = (rawVx * (1f - smoothingFactor)) + (velocityX * smoothingFactor)
+            velocityY = (rawVy * (1f - smoothingFactor)) + (velocityY * smoothingFactor)
+        }
+
+        lastX = currentX
+        lastY = currentY
+        lastTime = currentTime
+
+        val predictedX = currentX + (velocityX * leadTimeMs)
+        val predictedY = currentY + (velocityY * leadTimeMs)
+
+        return Pair(predictedX, predictedY)
+    }
+
+    fun reset() {
+        isTracking = false
+        velocityX = 0f
+        velocityY = 0f
+    }
 }
