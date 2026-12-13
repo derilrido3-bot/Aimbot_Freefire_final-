@@ -64,8 +64,11 @@ class YoloV8Tflite(assets: AssetManager, modelPath: String) {
 
         val outputShape = currentInterpreter.getOutputTensor(0).shape()
         var bestConf = 0f
-        var bestX = 0f
-        var bestY = 0f
+        var bestHeadX = 0f
+        var bestHeadY = 0f
+
+        val scaleX = screenWidth.toFloat() / inputSize
+        val scaleY = screenHeight.toFloat() / inputSize
 
         if (isFloat) {
             val outputBuffer = Array(outputShape[0]) { Array(outputShape[1]) { FloatArray(outputShape[2]) } }
@@ -75,8 +78,13 @@ class YoloV8Tflite(assets: AssetManager, modelPath: String) {
                 val conf = outputBuffer[0][4][i]
                 if (conf > 0.55f && conf > bestConf) {
                     bestConf = conf
-                    bestX = outputBuffer[0][0][i] * (screenWidth.toFloat() / inputSize)
-                    bestY = outputBuffer[0][1][i] * (screenHeight.toFloat() / inputSize)
+                    
+                    val xCenter = outputBuffer[0][0][i] * scaleX
+                    val yCenter = outputBuffer[0][1][i] * scaleY
+                    val h = outputBuffer[0][3][i] * scaleY
+                    
+                    bestHeadX = xCenter
+                    bestHeadY = (yCenter - (h / 2f)) + (h * 0.15f)
                 }
             }
         } else {
@@ -84,23 +92,24 @@ class YoloV8Tflite(assets: AssetManager, modelPath: String) {
             try { currentInterpreter.run(inputBuffer, outputBuffer) } catch (e: Exception) { return null }
             
             val outputTensor = currentInterpreter.getOutputTensor(0)
-            // FIX: quantizationParams()
             val scale = outputTensor.quantizationParams().scale
             val zeroPoint = outputTensor.quantizationParams().zeroPoint
 
             for (i in 0 until outputShape[2]) {
-                // FIX: Casting ke Float biar ga Overload Ambiguity
                 val conf = (outputBuffer[0][4][i].toFloat() - zeroPoint.toFloat()) * scale
                 if (conf > 0.55f && conf > bestConf) {
                     bestConf = conf
-                    val xRaw = (outputBuffer[0][0][i].toFloat() - zeroPoint.toFloat()) * scale
-                    val yRaw = (outputBuffer[0][1][i].toFloat() - zeroPoint.toFloat()) * scale
-                    bestX = xRaw * (screenWidth.toFloat() / inputSize)
-                    bestY = yRaw * (screenHeight.toFloat() / inputSize)
+                    
+                    val xCenter = ((outputBuffer[0][0][i].toFloat() - zeroPoint.toFloat()) * scale) * scaleX
+                    val yCenter = ((outputBuffer[0][1][i].toFloat() - zeroPoint.toFloat()) * scale) * scaleY
+                    val h = ((outputBuffer[0][3][i].toFloat() - zeroPoint.toFloat()) * scale) * scaleY
+                    
+                    bestHeadX = xCenter
+                    bestHeadY = (yCenter - (h / 2f)) + (h * 0.15f)
                 }
             }
         }
 
-        return if (bestConf > 0f) Pair(bestX, bestY) else null
+        return if (bestConf > 0f) Pair(bestHeadX, bestHeadY) else null
     }
 }
