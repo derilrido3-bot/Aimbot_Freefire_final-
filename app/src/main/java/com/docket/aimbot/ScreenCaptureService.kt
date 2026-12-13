@@ -27,6 +27,11 @@ class ScreenCaptureService : Service() {
     private val executor = Executors.newSingleThreadExecutor()
     private val isProcessing = AtomicBoolean(false)
 
+    // VARIABEL REUSABLE: Biar gak alokasi memori tiap frame
+    private var reusableBitmap: Bitmap? = null
+    private var reusableCroppedBitmap: Bitmap? = null
+    private var reusablePixels: IntArray? = null
+
     override fun onCreate() {
         super.onCreate()
         try {
@@ -100,13 +105,25 @@ class ScreenCaptureService : Service() {
                 val rowPadding = rowStride - pixelStride * width
                 
                 val bmpWidth = width + rowPadding / pixelStride
-                val bitmap = Bitmap.createBitmap(bmpWidth, height, Bitmap.Config.ARGB_8888)
-                bitmap.copyPixelsFromBuffer(buffer)
-                val croppedBitmap = Bitmap.createBitmap(bitmap, 0, 0, width, height)
+                
+                // Reuse bitmap biar hemat RAM
+                if (reusableBitmap == null) {
+                    reusableBitmap = Bitmap.createBitmap(bmpWidth, height, Bitmap.Config.ARGB_8888)
+                }
+                reusableBitmap!!.copyPixelsFromBuffer(buffer)
+                
+                if (reusableCroppedBitmap == null) {
+                    reusableCroppedBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                    reusablePixels = IntArray(width * height)
+                }
+                
+                // Ambil pixel dari bitmap asli, buang padding-nya
+                reusableBitmap!!.getPixels(reusablePixels!!, 0, bmpWidth, 0, 0, width, height)
+                reusableCroppedBitmap!!.setPixels(reusablePixels!!, 0, width, 0, 0, width, height)
 
                 executor.execute {
                     try {
-                        val target = yolo?.detect(croppedBitmap, width, height)
+                        val target = yolo?.detect(reusableCroppedBitmap!!, width, height)
                         if (target != null) {
                             AimbotAccessibilityService.instance?.dragToHead(target.first, target.second)
                         }
@@ -128,6 +145,8 @@ class ScreenCaptureService : Service() {
         imageReader?.close()
         mediaProjection?.stop()
         executor.shutdown()
+        reusableBitmap?.recycle()
+        reusableCroppedBitmap?.recycle()
         super.onDestroy()
     }
 
