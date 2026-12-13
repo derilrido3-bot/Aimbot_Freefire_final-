@@ -22,11 +22,10 @@ class YoloV8Tflite(assets: AssetManager, modelPath: String) {
         try {
             val options = Interpreter.Options()
             
-            // Pake GPU kalau support (Tecno Pova 6 support)
             val compatList = CompatibilityList()
             if (compatList.isDelegateSupportedOnThisDevice) {
-                val delegateOptions = compatList.bestOptionsForThisDevice
-                gpuDelegate = GpuDelegate(delegateOptions)
+                // Ganti jadi GpuDelegate() kosongan biar gak kena error Type Mismatch
+                gpuDelegate = GpuDelegate() 
                 options.addDelegate(gpuDelegate)
                 Log.d("Aimbot", "GPU Delegate Aktif!")
             } else {
@@ -86,7 +85,6 @@ class YoloV8Tflite(assets: AssetManager, modelPath: String) {
         val scaleX = screenWidth.toFloat() / inputSize
         val scaleY = screenHeight.toFloat() / inputSize
         
-        // 0.7f buat narik dari tengah badan ke area leher/kepala
         val headOffsetMultiplier = 0.7f
 
         if (isFloat) {
