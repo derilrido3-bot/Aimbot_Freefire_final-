@@ -6,7 +6,6 @@ import android.graphics.Path
 import android.view.accessibility.AccessibilityEvent
 import kotlin.math.pow
 import kotlin.math.sqrt
-import kotlin.random.Random
 
 class AimbotAccessibilityService : AccessibilityService() {
 
@@ -24,8 +23,6 @@ class AimbotAccessibilityService : AccessibilityService() {
     private val MIN_DISPATCH_INTERVAL_MS = 16L 
     
     private var lastActionTime = 0L
-    private var lastTargetX = 0f
-    private var lastTargetY = 0f
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -45,8 +42,13 @@ class AimbotAccessibilityService : AccessibilityService() {
         val centerX = metrics.widthPixels / 2f
         val centerY = metrics.heightPixels / 2f
 
+        // ==========================================
+        // INI BAGIAN YANG DIUBAH (RUMUS KEPALA)
+        // ==========================================
         val deltaX = (targetX - centerX) * DRAG_MULTIPLIER
-        val deltaY = (targetY - centerY) * DRAG_MULTIPLIER
+        
+        // Kita kurangi 150f biar crosshair narik lebih ke atas (kepala)
+        val deltaY = (targetY - centerY - 150f) * DRAG_MULTIPLIER
 
         val distance = sqrt(deltaX.pow(2) + deltaY.pow(2))
         
