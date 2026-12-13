@@ -14,12 +14,7 @@ class AimbotAccessibilityService : AccessibilityService() {
         var isTemporaryOff = false
     }
     
-    // KUNCI 1: Multiplier (Sesuaikan sensitivitas)
-    // Kalau meleset ke samping (kurang jauh), naikin jadi 1.5f atau 2.0f
-    // Kalau kebablasan, turunin jadi 0.8f
     private val DRAG_MULTIPLIER = 1.0f 
-    
-    // Jeda antar gesture biar ga spam
     private val MIN_DISPATCH_INTERVAL_MS = 16L 
     
     private var lastActionTime = 0L
@@ -42,33 +37,23 @@ class AimbotAccessibilityService : AccessibilityService() {
         val centerX = metrics.widthPixels / 2f
         val centerY = metrics.heightPixels / 2f
 
-        // ==========================================
-        // INI BAGIAN YANG DIUBAH (RUMUS KEPALA)
-        // ==========================================
         val deltaX = (targetX - centerX) * DRAG_MULTIPLIER
-        
-        // Kita kurangi 150f biar crosshair narik lebih ke atas (kepala)
-        val deltaY = (targetY - centerY - 150f) * DRAG_MULTIPLIER
+        val deltaY = (targetY - centerY) * DRAG_MULTIPLIER
 
         val distance = sqrt(deltaX.pow(2) + deltaY.pow(2))
         
-        // Kalau udah nempel (jarak di bawah 10px), biarin aja
         if (distance < 10f) return
 
         lastActionTime = currentTime
 
-        // Titik akhir swipe
         val endX = centerX + deltaX
         val endY = centerY + deltaY
 
-        // KUNCI 2: Garis Lurus (LineTo), bukan kurva
         val path = Path().apply {
             moveTo(centerX, centerY)
             lineTo(endX, endY) 
         }
 
-        // KUNCI 3: INSTANT SNAP (10ms)
-        // Ini bikin crosshair langsung lompat ke target, bukan geser pelan
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0L, 10L))
             .build()
