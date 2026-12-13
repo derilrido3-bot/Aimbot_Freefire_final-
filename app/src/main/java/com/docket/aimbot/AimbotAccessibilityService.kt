@@ -22,8 +22,8 @@ class AimbotAccessibilityService : AccessibilityService() {
     private val GESTURE_DURATION_MS = 40L 
     
     // KORDINAT TOMBOL TEMBAK (Sesuaikan sama layout FF lo)
-    private val FIRE_BTN_X_RATIO = 0.85f 
-    private val FIRE_BTN_Y_RATIO = 0.85f 
+    private val FIRE_BTN_X_RATIO = 0.90f 
+    private val FIRE_BTN_Y_RATIO = 0.80f  
 
     private val MIN_DISPATCH_INTERVAL_MS = 16L 
     private var lastActionTime = 0L
