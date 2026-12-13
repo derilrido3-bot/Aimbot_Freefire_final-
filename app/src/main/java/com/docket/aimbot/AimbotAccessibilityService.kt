@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
 import android.view.accessibility.AccessibilityEvent
+import android.util.Log
 import kotlin.math.pow
 import kotlin.math.sqrt
 
@@ -14,9 +15,17 @@ class AimbotAccessibilityService : AccessibilityService() {
         var isTemporaryOff = false
     }
     
+    // TUNING AREA
     private val DRAG_MULTIPLIER = 1.0f 
-    private val MIN_DISPATCH_INTERVAL_MS = 16L 
     
+    // Set ke 40ms. Jangan diturunin lagi di bawah 30ms biar gak dianggap Tap.
+    private val GESTURE_DURATION_MS = 40L 
+    
+    // KORDINAT TOMBOL TEMBAK (Sesuaikan sama layout FF lo)
+    private val FIRE_BTN_X_RATIO = 0.85f 
+    private val FIRE_BTN_Y_RATIO = 0.85f 
+
+    private val MIN_DISPATCH_INTERVAL_MS = 16L 
     private var lastActionTime = 0L
 
     override fun onServiceConnected() {
@@ -34,30 +43,43 @@ class AimbotAccessibilityService : AccessibilityService() {
         if (currentTime - lastActionTime < MIN_DISPATCH_INTERVAL_MS) return
 
         val metrics = resources.displayMetrics
-        val centerX = metrics.widthPixels / 2f
-        val centerY = metrics.heightPixels / 2f
+        
+        val fireBtnX = metrics.widthPixels * FIRE_BTN_X_RATIO
+        val fireBtnY = metrics.heightPixels * FIRE_BTN_Y_RATIO
 
-        val deltaX = (targetX - centerX) * DRAG_MULTIPLIER
-        val deltaY = (targetY - centerY) * DRAG_MULTIPLIER
+        val deltaX = (targetX - fireBtnX) * DRAG_MULTIPLIER
+        val deltaY = (targetY - fireBtnY) * DRAG_MULTIPLIER
 
         val distance = sqrt(deltaX.pow(2) + deltaY.pow(2))
         
-        if (distance < 10f) return
+        if (distance < 15f) return 
 
         lastActionTime = currentTime
 
-        val endX = centerX + deltaX
-        val endY = centerY + deltaY
+        val endX = fireBtnX + deltaX
+        val endY = fireBtnY + deltaY
 
         val path = Path().apply {
-            moveTo(centerX, centerY)
-            lineTo(endX, endY) 
+            moveTo(fireBtnX, fireBtnY) 
+            lineTo(endX, endY)         
         }
 
         val gesture = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0L, 10L))
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, GESTURE_DURATION_MS))
             .build()
 
-        dispatchGesture(gesture, null, null)
+        try {
+            dispatchGesture(gesture, object : GestureResultCallback() {
+                override fun onCompleted(gestureDescription: GestureDescription?) {
+                    super.onCompleted(gestureDescription)
+                }
+                override fun onCancelled(gestureDescription: GestureDescription?) {
+                    super.onCancelled(gestureDescription)
+                    Log.e("Aimbot", "Gesture Cancelled oleh Sistem!")
+                }
+            }, null)
+        } catch (e: Exception) {
+            Log.e("Aimbot", "Gagal dispatch gesture: ${e.message}")
+        }
     }
 }
