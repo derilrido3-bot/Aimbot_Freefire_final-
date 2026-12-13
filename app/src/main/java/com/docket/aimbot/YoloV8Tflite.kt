@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.util.Log
 import org.tensorflow.lite.DataType
 import org.tensorflow.lite.Interpreter
+import org.tensorflow.lite.gpu.CompatibilityList
+import org.tensorflow.lite.gpu.GpuDelegate
 import java.io.FileInputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -13,11 +15,25 @@ import java.nio.channels.FileChannel
 
 class YoloV8Tflite(assets: AssetManager, modelPath: String) {
     private var interpreter: Interpreter? = null
+    private var gpuDelegate: GpuDelegate? = null
     private val inputSize = 640
 
     init {
         try {
-            val options = Interpreter.Options().apply { setNumThreads(4) }
+            val options = Interpreter.Options()
+            
+            // Pake GPU kalau support (Tecno Pova 6 support)
+            val compatList = CompatibilityList()
+            if (compatList.isDelegateSupportedOnThisDevice) {
+                val delegateOptions = compatList.bestOptionsForThisDevice
+                gpuDelegate = GpuDelegate(delegateOptions)
+                options.addDelegate(gpuDelegate)
+                Log.d("Aimbot", "GPU Delegate Aktif!")
+            } else {
+                options.setNumThreads(4)
+                Log.d("Aimbot", "GPU Gak Support, Pake CPU (4 Threads)")
+            }
+
             interpreter = Interpreter(loadModel(assets, modelPath), options)
         } catch (e: Exception) {
             Log.e("Aimbot", "Gagal Load Model: ${e.message}")
@@ -70,9 +86,8 @@ class YoloV8Tflite(assets: AssetManager, modelPath: String) {
         val scaleX = screenWidth.toFloat() / inputSize
         val scaleY = screenHeight.toFloat() / inputSize
         
-        // Angka 0.4f ini yang narik aim ke atas (kepala).
-        // Kalau kena leher, gedein jadi 0.45f. Kalau kelewatan, kecilin jadi 0.35f.
-        val headOffsetMultiplier = 0.4f
+        // 0.7f buat narik dari tengah badan ke area leher/kepala
+        val headOffsetMultiplier = 0.7f
 
         if (isFloat) {
             val outputBuffer = Array(outputShape[0]) { Array(outputShape[1]) { FloatArray(outputShape[2]) } }
@@ -82,14 +97,10 @@ class YoloV8Tflite(assets: AssetManager, modelPath: String) {
                 val conf = outputBuffer[0][4][i]
                 if (conf > 0.55f && conf > bestConf) {
                     bestConf = conf
-                    
                     val x = outputBuffer[0][0][i]
                     val y = outputBuffer[0][1][i]
-                    val h = outputBuffer[0][3][i] // Ambil tinggi box
-                    
-                    // Kurangi Y dengan tinggi box dikali multiplier biar naik ke atas
+                    val h = outputBuffer[0][3][i]
                     val headY = y - (h * headOffsetMultiplier)
-                    
                     bestHeadX = x * scaleX
                     bestHeadY = headY * scaleY
                 }
@@ -106,14 +117,10 @@ class YoloV8Tflite(assets: AssetManager, modelPath: String) {
                 val conf = (outputBuffer[0][4][i].toFloat() - zeroPoint.toFloat()) * scale
                 if (conf > 0.55f && conf > bestConf) {
                     bestConf = conf
-                    
                     val x = (outputBuffer[0][0][i].toFloat() - zeroPoint.toFloat()) * scale
                     val y = (outputBuffer[0][1][i].toFloat() - zeroPoint.toFloat()) * scale
-                    val h = (outputBuffer[0][3][i].toFloat() - zeroPoint.toFloat()) * scale // Ambil tinggi box
-                    
-                    // Kurangi Y dengan tinggi box dikali multiplier biar naik ke atas
+                    val h = (outputBuffer[0][3][i].toFloat() - zeroPoint.toFloat()) * scale
                     val headY = y - (h * headOffsetMultiplier)
-                    
                     bestHeadX = x * scaleX
                     bestHeadY = headY * scaleY
                 }
