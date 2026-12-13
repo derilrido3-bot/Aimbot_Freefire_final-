@@ -69,6 +69,10 @@ class YoloV8Tflite(assets: AssetManager, modelPath: String) {
 
         val scaleX = screenWidth.toFloat() / inputSize
         val scaleY = screenHeight.toFloat() / inputSize
+        
+        // Angka 0.4f ini yang narik aim ke atas (kepala).
+        // Kalau kena leher, gedein jadi 0.45f. Kalau kelewatan, kecilin jadi 0.35f.
+        val headOffsetMultiplier = 0.4f
 
         if (isFloat) {
             val outputBuffer = Array(outputShape[0]) { Array(outputShape[1]) { FloatArray(outputShape[2]) } }
@@ -78,8 +82,16 @@ class YoloV8Tflite(assets: AssetManager, modelPath: String) {
                 val conf = outputBuffer[0][4][i]
                 if (conf > 0.55f && conf > bestConf) {
                     bestConf = conf
-                    bestHeadX = outputBuffer[0][0][i] * scaleX
-                    bestHeadY = outputBuffer[0][1][i] * scaleY
+                    
+                    val x = outputBuffer[0][0][i]
+                    val y = outputBuffer[0][1][i]
+                    val h = outputBuffer[0][3][i] // Ambil tinggi box
+                    
+                    // Kurangi Y dengan tinggi box dikali multiplier biar naik ke atas
+                    val headY = y - (h * headOffsetMultiplier)
+                    
+                    bestHeadX = x * scaleX
+                    bestHeadY = headY * scaleY
                 }
             }
         } else {
@@ -94,8 +106,16 @@ class YoloV8Tflite(assets: AssetManager, modelPath: String) {
                 val conf = (outputBuffer[0][4][i].toFloat() - zeroPoint.toFloat()) * scale
                 if (conf > 0.55f && conf > bestConf) {
                     bestConf = conf
-                    bestHeadX = ((outputBuffer[0][0][i].toFloat() - zeroPoint.toFloat()) * scale) * scaleX
-                    bestHeadY = ((outputBuffer[0][1][i].toFloat() - zeroPoint.toFloat()) * scale) * scaleY
+                    
+                    val x = (outputBuffer[0][0][i].toFloat() - zeroPoint.toFloat()) * scale
+                    val y = (outputBuffer[0][1][i].toFloat() - zeroPoint.toFloat()) * scale
+                    val h = (outputBuffer[0][3][i].toFloat() - zeroPoint.toFloat()) * scale // Ambil tinggi box
+                    
+                    // Kurangi Y dengan tinggi box dikali multiplier biar naik ke atas
+                    val headY = y - (h * headOffsetMultiplier)
+                    
+                    bestHeadX = x * scaleX
+                    bestHeadY = headY * scaleY
                 }
             }
         }
