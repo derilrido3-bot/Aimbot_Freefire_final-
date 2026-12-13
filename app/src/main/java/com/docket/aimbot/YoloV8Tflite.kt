@@ -78,12 +78,8 @@ class YoloV8Tflite(assets: AssetManager, modelPath: String) {
                 val conf = outputBuffer[0][4][i]
                 if (conf > 0.55f && conf > bestConf) {
                     bestConf = conf
-                    
-                    val xCenter = outputBuffer[0][0][i] * scaleX
-                    val yCenter = outputBuffer[0][1][i] * scaleY
-                    
-                    bestHeadX = xCenter
-                    bestHeadY = yCenter
+                    bestHeadX = outputBuffer[0][0][i] * scaleX
+                    bestHeadY = outputBuffer[0][1][i] * scaleY
                 }
             }
         } else {
@@ -98,12 +94,8 @@ class YoloV8Tflite(assets: AssetManager, modelPath: String) {
                 val conf = (outputBuffer[0][4][i].toFloat() - zeroPoint.toFloat()) * scale
                 if (conf > 0.55f && conf > bestConf) {
                     bestConf = conf
-                    
-                    val xCenter = ((outputBuffer[0][0][i].toFloat() - zeroPoint.toFloat()) * scale) * scaleX
-                    val yCenter = ((outputBuffer[0][1][i].toFloat() - zeroPoint.toFloat()) * scale) * scaleY
-                    
-                    bestHeadX = xCenter
-                    bestHeadY = yCenter
+                    bestHeadX = ((outputBuffer[0][0][i].toFloat() - zeroPoint.toFloat()) * scale) * scaleX
+                    bestHeadY = ((outputBuffer[0][1][i].toFloat() - zeroPoint.toFloat()) * scale) * scaleY
                 }
             }
         }
