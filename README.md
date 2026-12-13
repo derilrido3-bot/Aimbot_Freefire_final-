@@ -1,4 +1,4 @@
-# Aimbot_Freefire_final_AI 🎯
+# Aimbot Freefire Final AI 🎯
 
 An advanced, AI-powered external aimbot for Free Fire (Android), built using TensorFlow Lite and YOLOv8. This project leverages deep learning to detect enemy heads in real-time and dynamically locks the crosshair, entirely without modifying the game's memory.
 
